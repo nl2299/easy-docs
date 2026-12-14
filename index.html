@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f6feb">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Dokumente senden</title>
+<style>
+  :root { --blue:#1f6feb; --green:#1a7f37; --red:#c62828; --amber:#b26a00; --bg:#f4f6f8; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:#111; font-size:22px; }
+  header { background:var(--blue); color:#fff; padding:16px 20px; font-size:28px; font-weight:700; }
+  #stepper { display:flex; background:#fff; box-shadow:0 1px 4px #0002; position:sticky; top:0; z-index:10; }
+  #stepper div { flex:1; text-align:center; padding:12px 4px; font-size:20px; color:#8a939c; border-bottom:5px solid transparent; }
+  #stepper b { display:inline-block; width:34px; height:34px; line-height:34px; border-radius:17px; background:#d5dbe1; color:#fff; margin-right:6px; }
+  #stepper .on { color:#111; font-weight:700; border-bottom-color:var(--blue); }
+  #stepper .on b { background:var(--blue); }
+  #stepper .done b { background:var(--green); }
+  #stepper .done { color:#333; }
+  main { max-width:900px; margin:0 auto; padding:16px 16px 150px; }
+  .guide { background:#e8f0fe; border-radius:14px; padding:16px; font-size:22px; line-height:1.4; }
+  .guide h1 { font-size:26px; margin:0 0 6px; }
+  .row { display:flex; gap:14px; flex-wrap:wrap; }
+  button { font-size:24px; font-weight:600; border:0; border-radius:16px; padding:22px 18px; color:#fff; background:var(--blue); flex:1 1 260px; min-height:84px; }
+  button:active { filter:brightness(.9); }
+  button.grey { background:#6b7580; }
+  button:disabled { background:#b8c0c8; }
+  button.link { background:none; color:var(--red); font-size:20px; min-height:0; padding:12px; flex:none; }
+  button.sec { background:none; color:var(--blue); font-size:21px; min-height:0; padding:14px; width:100%; margin-top:6px; border:2px dashed #9db8e8; }
+  #foot { position:fixed; left:0; right:0; bottom:0; display:flex; gap:12px; padding:12px; background:#fff; box-shadow:0 -2px 8px #0003; z-index:20; }
+  #foot button { min-height:76px; font-size:26px; flex:1 1 0; }
+  #foot button[hidden] { display:none; }
+  #foot #back { flex:0 0 34%; }
+  .chk { display:flex; align-items:center; gap:12px; margin:14px 4px 0; font-size:20px; color:#333; }
+  .chk input { width:28px; height:28px; flex:none; }
+  .info { margin:18px 4px 8px; font-size:22px; color:#333; }
+  .doc { background:#fff; border-radius:16px; padding:12px; margin-top:12px; box-shadow:0 1px 4px #0002; border:3px solid transparent; }
+  .doc.active { border-color:var(--blue); }
+  .dhead { display:flex; gap:10px; align-items:center; justify-content:space-between; }
+  .dhead .tt { font-weight:700; font-size:22px; }
+  .dhead .tt small { display:block; font-weight:400; font-size:17px; color:#555; }
+  .dhead button { flex:none; min-height:0; width:56px; height:56px; padding:0; font-size:24px; background:var(--red); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; margin-top:12px; }
+  .page { position:relative; background:#eef1f4; border-radius:12px; overflow:hidden; }
+  .page img { width:100%; height:190px; object-fit:contain; display:block; }
+  .page .nr { position:absolute; left:6px; top:6px; background:#000b; color:#fff; border-radius:10px; padding:2px 10px; font-size:18px; }
+  .page .del { position:absolute; right:6px; top:6px; width:46px; height:46px; border-radius:23px; background:var(--red); color:#fff; font-size:26px; border:0; padding:0; min-height:0; flex:none; }
+  .page .tools { position:absolute; left:0; right:0; bottom:0; display:flex; gap:6px; padding:6px; }
+  .page .tools button { flex:1; min-height:0; height:46px; padding:0; font-size:22px; background:#000a; border-radius:10px; }
+  .msg { background:#fff3cd; border-radius:12px; padding:14px; margin-top:14px; font-size:20px; }
+  .msg.ok { background:#dff3e4; font-size:24px; }
+  .msg.busy { background:#dbe8ff; }
+  .msg.ok .row { margin-top:12px; }
+  input[type=text] { width:100%; font-size:24px; padding:14px; border:2px solid #b8c0c8; border-radius:12px; }
+  input[type=file] { display:none; }
+  .empty { color:#777; font-size:20px; margin:12px 4px 6px; }
+  h2 { font-size:26px; margin:36px 4px 8px; }
+  .item { background:#fff; border-radius:12px; padding:14px; margin-top:10px; box-shadow:0 1px 4px #0002; }
+  .item .t { font-weight:700; word-break:break-all; }
+  .item .m { color:#555; font-size:19px; margin:4px 0 10px; }
+  .item .row button { font-size:20px; min-height:56px; padding:12px; flex:1 1 160px; }
+  .item .row button.del2 { background:var(--red); flex:0 0 80px; }
+  /* Schritt 2 + 3 */
+  .namecard { background:#fff; border-radius:14px; padding:14px; margin-top:12px; box-shadow:0 1px 4px #0002; }
+  .namecard .cap { font-size:19px; color:#555; margin-bottom:6px; }
+  .namecard .suf { font-size:18px; color:#777; margin-top:4px; }
+  .zipbox { background:#fff; border-radius:14px; padding:14px; margin-top:16px; box-shadow:0 1px 4px #0002; }
+  .zipbox p { font-size:19px; color:#555; margin:8px 0 0; }
+  .filerow { display:flex; align-items:center; gap:12px; background:#fff; border-radius:12px; padding:12px 14px; margin-top:10px; box-shadow:0 1px 4px #0002; }
+  .filerow input { width:30px; height:30px; flex:none; }
+  .filerow .n { flex:1; min-width:0; word-break:break-all; font-weight:600; }
+  .filerow .n small { display:block; font-weight:400; color:#555; font-size:17px; }
+  .filerow .s { flex:none; font-size:20px; color:#333; }
+  .meter { margin-top:18px; background:#fff; border-radius:14px; padding:14px; box-shadow:0 1px 4px #0002; }
+  .mbar { position:relative; height:22px; background:#e3e7eb; border-radius:11px; overflow:hidden; margin:10px 0; }
+  .mbar i { position:absolute; left:0; top:0; bottom:0; border-radius:11px; transition:width .3s; }
+  .mbar u { position:absolute; top:0; bottom:0; width:3px; background:#000a; }
+  .state { font-size:22px; font-weight:700; }
+  .state.ok { color:var(--green); } .state.warn { color:var(--amber); } .state.block { color:var(--red); }
+  .meter p { font-size:19px; color:#444; margin:8px 0 0; }
+  ol.how { font-size:21px; line-height:1.5; padding-left:30px; margin:10px 0 0; }
+  /* Vollbild-Ansichten: Kamera und Bearbeiten */
+  .ov { position:fixed; inset:0; background:#000; z-index:50; display:flex; flex-direction:column; }
+  .ov[hidden] { display:none; }
+  .bar { display:flex; gap:10px; padding:12px; align-items:center; justify-content:space-between; background:#111; }
+  .bar button { flex:1; min-height:64px; padding:10px 8px; font-size:21px; border-radius:14px; }
+  .bar button.on { outline:4px solid #3ddc84; }
+  #camv { flex:1; min-height:0; width:100%; object-fit:contain; background:#000; }
+  #shut { flex:none; width:96px; height:96px; border-radius:50%; background:#fff; border:9px solid #8a8f94; padding:0; min-height:0; }
+  #shut:active { background:#ddd; }
+  #camflash { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; transition:opacity .25s; }
+  #camtoast { position:absolute; top:14px; left:0; right:0; text-align:center; color:#fff; font-size:22px; text-shadow:0 1px 4px #000; pointer-events:none; }
+  #ewrap { flex:1; min-height:0; position:relative; }
+  #ecv { width:100%; height:100%; display:block; touch-action:none; }
+</style>
+</head>
+<body>
+<header>📄 Dokumente senden</header>
+<nav id="stepper">
+  <div data-s="1"><b>1</b>Aufnehmen</div>
+  <div data-s="2"><b>2</b>Benennen</div>
+  <div data-s="3"><b>3</b>Senden</div>
+</nav>
+
+<main>
+  <div class="msg" id="msg" hidden></div>
+
+  <!-- Schritt 1 -->
+  <section id="s1">
+    <div class="guide">
+      <h1>Schritt 1 von 3: Seiten aufnehmen</h1>
+      Mit <b>Scannen</b> jede Seite fotografieren, oder mit <b>Datei wählen</b> Fotos und PDFs auswählen.<br>
+      Sind es <b>verschiedene Dokumente</b> (z. B. Rechnung und Brief)? Dann unten auf „Weiteres Dokument beginnen“ tippen.
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button id="scan">📷 Scannen</button>
+      <button id="gal">📁 Datei wählen</button>
+    </div>
+    <input id="fcam" type="file" accept="image/*" capture="environment">
+    <input id="fgal" type="file" accept="image/*,application/pdf" multiple>
+    <label class="chk"><input type="checkbox" id="auto"> Fotos und gescannte PDFs automatisch zuschneiden und aufhellen</label>
+    <div class="msg busy" id="busy" hidden></div>
+    <div class="info" id="info"></div>
+    <div id="docs"></div>
+    <button class="sec" id="newdoc" hidden>➕ Weiteres Dokument beginnen (eigene Datei)</button>
+    <div class="row" style="margin-top:20px"><button class="link" id="clear" hidden>🗑️ Alles löschen und neu beginnen</button></div>
+    <h2>📋 Zuletzt gesendet</h2>
+    <div id="hist"></div>
+  </section>
+
+  <!-- Schritt 2 -->
+  <section id="s2" hidden>
+    <div class="guide">
+      <h1>Schritt 2 von 3: Namen prüfen</h1>
+      So heißt die Datei später bei der Anwältin. Tippe auf den Namen, um ihn zu ändern (z. B. „Arztbrief Mai“).
+    </div>
+    <div id="names"></div>
+    <div class="zipbox" id="zipbox" hidden>
+      <label class="chk" style="margin:0"><input type="checkbox" id="zipOn"> 📦 Alle Dokumente in <b>einer ZIP-Datei</b> senden</label>
+      <div id="zipNameBox" style="margin-top:12px">
+        <input type="text" id="zipName" autocomplete="off" spellcheck="false" aria-label="Name der ZIP-Datei">
+        <div style="font-size:18px;color:#777;margin-top:4px">.zip</div>
+      </div>
+      <p>Eine einzige Anlage ist übersichtlicher. Die Anwältin muss sie einmal öffnen („entpacken“). Ohne Haken kommen die PDFs einzeln an der E-Mail an.</p>
+    </div>
+  </section>
+
+  <!-- Schritt 3 -->
+  <section id="s3" hidden>
+    <div class="guide">
+      <h1>Schritt 3 von 3: Prüfen und senden</h1>
+      <div id="s3guide">Die Dateien werden vorbereitet …</div>
+    </div>
+    <div id="prep"></div>
+    <div class="msg ok" id="after" hidden>
+      <b>Hast du die E-Mail abgeschickt?</b>
+      <div class="row">
+        <button id="yes" style="background:var(--green)">✅ Ja, abgeschickt</button>
+        <button id="no" class="grey">↩️ Nein, nochmal</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="foot">
+  <button id="back" class="grey" hidden>← Zurück</button>
+  <button id="next" disabled>Weiter →</button>
+</div>
+
+<!-- Kamera -->
+<div class="ov" id="cam" hidden>
+  <video id="camv" autoplay playsinline muted></video>
+  <div id="camflash"></div>
+  <div id="camtoast"></div>
+  <div class="bar">
+    <button id="camNative" class="grey">📁 Foto-App</button>
+    <button id="shut" aria-label="Foto aufnehmen"></button>
+    <button id="camDone" style="background:var(--green)">✅ Fertig (<span id="camn">0</span>)</button>
+  </div>
+</div>
+
+<!-- Bearbeiten -->
+<div class="ov" id="editor" hidden>
+  <div id="ewrap"><canvas id="ecv"></canvas></div>
+  <div class="bar">
+    <button id="eRot">↻ Drehen</button>
+    <button id="eFull">⬜ Ganze Seite</button>
+    <button id="ePrev">👁️ Vorschau</button>
+  </div>
+  <div class="bar" id="efilters">
+    <button data-f="orig">Original</button>
+    <button data-f="scan">Scan</button>
+    <button data-f="bw">Schwarz-Weiß</button>
+  </div>
+  <div class="bar">
+    <button id="eCancel" class="grey">Abbrechen</button>
+    <button id="eOk" style="background:var(--green)">✅ Fertig</button>
+  </div>
+</div>
+
+<script src="scan.js"></script>
+<script>
+// ---------- Einstellungen (hier anpassen) ----------
+const CONFIG = {
+  betreff: "Unterlagen",
+  text: "Guten Tag,\n\nanbei sende ich Ihnen meine Unterlagen.\n\nMit freundlichen Grüßen",
+  dateiPrefix: "Unterlagen",
+  filter: "scan",       // Standard für Fotos: "scan", "bw" (Schwarz-Weiß) oder "orig"
+  origKante: 2400,      // Pixel der gespeicherten Originale (für spätere Bearbeitung)
+  maxKante: 1800,       // Pixel der Seiten im PDF, längste Seite
+  qualitaet: 0.72,      // JPEG-Qualität im PDF
+  anhangMaxMB: 12,      // empfohlene Gesamtgröße der Anhänge (viele Kanzlei-Server erlauben nur 10–20 MB)
+  anhangHartMB: 18,     // darüber wird nicht gesendet: E-Mail rechnet ca. ein Drittel auf Anhänge drauf, das Limit liegt bei 25 MB
+  pdfBehaltenKB: 300,   // PDFs mit weniger als ~300 KB pro Seite bleiben unverändert (Text bleibt markierbar)
+  verlaufAnzahl: 5      // so viele gesendete Einträge (mit Dateien zum erneuten Senden) bleiben gespeichert
+};
+
+// ---------- Kleine Helfer ----------
+const $ = id => document.getElementById(id);
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const mb = b => (b / 1048576).toLocaleString("de-DE", { maximumFractionDigits: 1 });
+const fmtDT = t => new Date(t).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
+const mkCanvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+const toBlob = (c, q) => new Promise(r => c.toBlob(r, "image/jpeg", q));
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const baseName = () => `${CONFIG.dateiPrefix}_${new Date().toISOString().slice(0, 10)}`;
+function cleanName(raw, ext) {
+  let n = (raw || "").replace(/[\\/:*?"<>|]+/g, "_").trim().replace(new RegExp("\\." + ext + "$", "i"), "").trim();
+  if (!n) n = baseName();
+  return n + "." + ext;
+}
+function showMsg(t) { const m = $("msg"); m.textContent = t || ""; m.hidden = !t; if (t) window.scrollTo({ top: 0, behavior: "smooth" }); }
+function setBusy(t) { const b = $("busy"); b.textContent = t || ""; b.hidden = !t; }
+
+// ---------- Speicher (überlebt Neuladen, z. B. wenn Android die Seite beim Kamera-Start beendet) ----------
+const DB = {
+  db: null,
+  open() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open("dokumente", 3);
+      r.onupgradeneeded = () => {
+        const db = r.result;
+        for (const s of ["pages", "sent", "srcs"]) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, { keyPath: "id", autoIncrement: true });
+      };
+      r.onsuccess = () => { this.db = r.result; res(); };
+      r.onerror = () => rej(r.error);
+    });
+  },
+  tx(store, mode, fn) {
+    return new Promise((res, rej) => {
+      const t = this.db.transaction(store, mode);
+      const out = fn(t.objectStore(store));
+      t.oncomplete = () => res(out && out.result);
+      t.onerror = () => rej(t.error);
+    });
+  },
+  all(s) { return this.tx(s, "readonly", o => o.getAll()); },
+  get(s, id) { return this.tx(s, "readonly", o => o.get(id)); },
+  add(s, p) { return this.tx(s, "readwrite", o => o.add(p)); },
+  put(s, p) { return this.tx(s, "readwrite", o => o.put(p)); },
+  del(s, id) { return this.tx(s, "readwrite", o => o.delete(id)); },
+  clear(s) { return this.tx(s, "readwrite", o => o.clear()); }
+};
+
+let pages = [];          // { id, doc, kind?, orig, rot, corners, filter, blob, w, h }
+let sent = [];
+let pending = null;      // zuletzt geteilt, wartet auf "Ja, abgeschickt"
+let step = 1;
+let st = { seq: 1, active: 1, names: {}, zip: true, zipName: null };   // Dokument-Zustand
+function loadSt() {
+  try {
+    const j = JSON.parse(lsGet("docState") || "{}");
+    st = { seq: j.seq || 1, active: j.active || 1, names: j.names || {}, zip: j.zip !== false, zipName: j.zipName || null };
+  } catch (e) {}
+  const mx = Math.max(0, ...pages.map(p => p.doc));
+  if (mx > st.seq) st.seq = mx;
+  if (!st.active || st.active > st.seq) st.active = st.seq;
+}
+const saveSt = () => lsSet("docState", JSON.stringify(st));
+const resetSt = () => { st = { seq: 1, active: 1, names: {}, zip: true, zipName: null }; saveSt(); };
+
+// ---------- Seiten verarbeiten ----------
+function origCanvas(src, rot = 0) {      // src: Bitmap oder Canvas; rot: Vierteldrehungen im Uhrzeigersinn
+  const sw = rot % 2 ? src.height : src.width, sh = rot % 2 ? src.width : src.height;
+  const sc = Math.min(1, CONFIG.origKante / Math.max(sw, sh));
+  const w = Math.round(sw * sc), h = Math.round(sh * sc);
+  const c = mkCanvas(w, h), g = c.getContext("2d");
+  g.translate(w / 2, h / 2); g.rotate(rot * Math.PI / 2);
+  const dw = rot % 2 ? h : w, dh = rot % 2 ? w : h;
+  g.drawImage(src, -dw / 2, -dh / 2, dw, dh);
+  return c;
+}
+function rotCanvas(src, rot) {
+  const w = src.width, h = src.height;
+  const c = mkCanvas(rot % 2 ? h : w, rot % 2 ? w : h), g = c.getContext("2d");
+  g.translate(c.width / 2, c.height / 2); g.rotate(rot * Math.PI / 2);
+  g.drawImage(src, -w / 2, -h / 2);
+  return c;
+}
+const rotCorners = (cs, H) => { const t = cs.map(([x, y]) => [H - y, x]); return [t[3], t[0], t[1], t[2]]; };
+const fullCorners = c => [[0, 0], [c.width, 0], [c.width, c.height], [0, c.height]];
+const isFull = (cs, c) => { const f = fullCorners(c); return cs.every((p, i) => Math.abs(p[0] - f[i][0]) < 2 && Math.abs(p[1] - f[i][1]) < 2); };
+
+async function processPage(rec, maxEdge = CONFIG.maxKante, q = CONFIG.qualitaet, asCanvas = false) {
+  const bmp = await createImageBitmap(rec.orig);
+  const base = rotCanvas(bmp, rec.rot || 0);
+  bmp.close && bmp.close();
+  let out;
+  if (rec.corners) out = Scan.warp(base, rec.corners, maxEdge);
+  else {
+    const sc = Math.min(1, maxEdge / Math.max(base.width, base.height));
+    if (sc < 1) { out = mkCanvas(Math.round(base.width * sc), Math.round(base.height * sc)); out.getContext("2d").drawImage(base, 0, 0, out.width, out.height); }
+    else out = base;
+  }
+  if (rec.filter && rec.filter !== "orig") Scan.filter(out, rec.filter);
+  if (asCanvas) return out;
+  return { blob: await toBlob(out, q), w: out.width, h: out.height };
+}
+
+async function addCanvas(c, auto, quiet, fromPdf) {
+  const rec = { doc: st.active, orig: await toBlob(c, 0.85), rot: 0, corners: null, filter: "orig" };
+  if (auto) {
+    rec.corners = Scan.detectCorners(c); rec.filter = CONFIG.filter;
+    // Bei PDF-Seiten nur zuschneiden, wenn wirklich Hintergrund zu sehen ist (nicht bei sauberen Scans/Dokumenten)
+    if (fromPdf && rec.corners) {
+      const q = rec.corners; let a = 0;
+      for (let i = 0; i < 4; i++) { const p = q[i], r = q[(i + 1) % 4]; a += p[0] * r[1] - r[0] * p[1]; }
+      if (Math.abs(a) / 2 / (c.width * c.height) > 0.92) rec.corners = null;
+    }
+  }
+  const r = await processPage(rec);
+  rec.blob = r.blob; rec.w = r.w; rec.h = r.h;
+  rec.id = await DB.add("pages", rec);
+  pages.push(rec);
+  if (!quiet) render();
+}
+
+let _pdfjs = null;
+async function loadPdfjs() {
+  if (!_pdfjs) {
+    _pdfjs = await import("./vendor/pdf.min.mjs");
+    _pdfjs.GlobalWorkerOptions.workerSrc = new URL("vendor/pdf.worker.min.mjs", location.href).href;
+  }
+  return _pdfjs;
+}
+let _pl = null;
+async function loadPdfLib() {
+  if (!_pl) _pl = await import("./vendor/pdf-lib.esm.min.js");
+  return _pl;
+}
+// Kleine PDFs (z. B. ein Vertrag mit Text) bleiben unverändert, große/bildlastige werden Seite für Seite verkleinert.
+async function importPdf(file, onProg) {
+  const pdfjs = await loadPdfjs();
+  const buf = await file.arrayBuffer();
+  const task = pdfjs.getDocument({ data: new Uint8Array(buf.slice(0)) });   // Kopie: pdf.js gibt den Puffer an den Worker ab
+  const doc = await task.promise;
+  try {
+    const n = doc.numPages;
+    let keep = file.size / n <= CONFIG.pdfBehaltenKB * 1024;
+    if (keep) { try { await (await loadPdfLib()).PDFDocument.load(buf); } catch (e) { keep = false; } }   // z. B. verschlüsselt → doch umwandeln
+    const srcId = keep ? await DB.add("srcs", { blob: new Blob([buf], { type: "application/pdf" }) }) : null;
+    for (let i = 1; i <= n; i++) {
+      onProg(i, n);
+      const page = await doc.getPage(i);
+      const v1 = page.getViewport({ scale: 1 });
+      const edge = keep ? 700 : CONFIG.origKante;          // bei "behalten" nur eine kleine Vorschau
+      const vp = page.getViewport({ scale: Math.min(4, edge / Math.max(v1.width, v1.height)) });
+      const c = mkCanvas(Math.round(vp.width), Math.round(vp.height));
+      const g = c.getContext("2d");
+      g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: g, viewport: vp }).promise;
+      page.cleanup();
+      if (keep) {
+        const rec = { doc: st.active, kind: "vec", srcId, srcIdx: i - 1, rot: 0, est: file.size / n, w: Math.round(v1.width), h: Math.round(v1.height), blob: await toBlob(c, 0.75) };
+        rec.id = await DB.add("pages", rec);
+        pages.push(rec);
+      } else await addCanvas(c, $("auto").checked, true, true);
+    }
+  } finally { try { await task.destroy(); } catch (e) {} }
+}
+
+let locked = false;
+function lock(b) { locked = b; $("scan").disabled = b; $("gal").disabled = b; }
+
+async function importFiles(files) {
+  if (!files.length) return;
+  lock(true); showMsg("");
+  let i = 0;
+  try {
+    for (const f of files) {
+      i++;
+      try {
+        if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) {
+          await importPdf(f, (k, n) => setBusy(`Datei ${i} von ${files.length}: Seite ${k} von ${n} wird gelesen …`));
+        } else {
+          setBusy(`Foto ${i} von ${files.length} wird bearbeitet …`);
+          const bmp = await createImageBitmap(f, { imageOrientation: "from-image" });
+          await addCanvas(origCanvas(bmp), $("auto").checked, true);
+          bmp.close && bmp.close();
+        }
+      } catch (e) {
+        console.error(e);
+        showMsg(`„${f.name || "Datei"}“ konnte nicht gelesen werden und wurde übersprungen.`);
+      }
+      render();
+    }
+  } finally { setBusy(""); lock(false); }
+}
+
+// ---------- Dokumente und Seiten ----------
+const docIds = () => { const s = new Set(pages.map(p => p.doc)); s.add(st.active); return [...s].sort((a, b) => a - b); };
+function activeDocs() {      // nur Dokumente mit Seiten
+  const out = [];
+  docIds().forEach(id => { const dp = pages.filter(p => p.doc === id); if (dp.length) out.push({ id, pages: dp }); });
+  out.forEach((d, i) => d.idx = i);
+  return out;
+}
+const defaultDocName = idx => idx === 0 ? baseName() : `${baseName()}_${idx + 1}`;
+const docName = (id, idx) => (st.names[id] != null ? st.names[id] : defaultDocName(idx));
+function buildDocs() {      // Dokumente mit eindeutigen Dateinamen
+  const out = activeDocs().map(d => ({ id: d.id, name: cleanName(docName(d.id, d.idx), "pdf"), pages: d.pages }));
+  const seen = {};
+  out.forEach(d => {
+    const k = d.name.toLowerCase();
+    if (seen[k]) { seen[k]++; d.name = d.name.replace(/\.pdf$/i, `_${seen[k]}.pdf`); } else seen[k] = 1;
+  });
+  return out;
+}
+let urls = [];
+
+async function deleteDoc(id) {
+  if (!confirm("Dieses Dokument mit allen Seiten löschen?")) return;
+  for (const p of pages.filter(p => p.doc === id)) await DB.del("pages", p.id);
+  pages = pages.filter(p => p.doc !== id);
+  delete st.names[id];
+  if (id === st.active) { const ids = docIds().filter(x => x !== id); st.active = ids.length ? ids[ids.length - 1] : ++st.seq; }
+  saveSt(); await pruneSrcs(); render();
+}
+async function pruneSrcs() {
+  const ref = new Set(pages.filter(p => p.srcId).map(p => p.srcId));
+  for (const s of await DB.all("srcs")) if (!ref.has(s.id)) await DB.del("srcs", s.id);
+}
+
+function render() {
+  urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
+  const box = $("docs");
+  box.innerHTML = "";
+  const ids = docIds(), multi = ids.length > 1;
+  ids.forEach((id, idx) => {
+    const dp = pages.filter(p => p.doc === id);
+    const card = el("div", "doc" + (multi && id === st.active ? " active" : ""));
+    const head = el("div", "dhead");
+    const tt = el("div", "tt", multi ? `📄 Dokument ${idx + 1}` : "📄 Deine Seiten");
+    tt.append(el("small", "", `${dp.length} ${dp.length === 1 ? "Seite" : "Seiten"}` + (multi && id === st.active ? " · hier landen neue Seiten" : "")));
+    head.append(tt);
+    if (dp.length || multi) {
+      const d = el("button", "", "🗑️"); d.setAttribute("aria-label", "Dokument löschen");
+      d.onclick = () => deleteDoc(id);
+      head.append(d);
+    }
+    card.append(head);
+    if (!dp.length) card.append(el("div", "empty", "Noch leer – oben „Scannen“ oder „Datei wählen“ antippen."));
+    const grid = el("div", "grid");
+    dp.forEach((p, i) => {
+      const t = el("div", "page");
+      const img = document.createElement("img");
+      const u = URL.createObjectURL(p.blob); urls.push(u); img.src = u; img.alt = "";
+      t.append(img, el("span", "nr", String(i + 1)));
+      const del = el("button", "del", "✕"); del.setAttribute("aria-label", "Seite löschen");
+      del.onclick = async () => { await DB.del("pages", p.id); pages = pages.filter(x => x !== p); await pruneSrcs(); render(); };
+      const tools = el("div", "tools");
+      const ro = el("button", "", "↻"); ro.setAttribute("aria-label", "Drehen"); ro.onclick = () => rotateRec(p);
+      if (p.kind !== "vec") {      // unveränderte PDF-Seiten lassen sich nur drehen
+        const ed = el("button", "", "✏️"); ed.setAttribute("aria-label", "Bearbeiten"); ed.onclick = () => openEditor(p);
+        tools.append(ed);
+      }
+      tools.append(ro);
+      t.append(del, tools);
+      grid.append(t);
+    });
+    card.append(grid);
+    if (multi && id !== st.active) {
+      const b = el("button", "sec", "＋ Hier weitere Seiten hinzufügen");
+      b.onclick = () => { st.active = id; saveSt(); render(); };
+      card.append(b);
+    }
+    box.append(card);
+  });
+  const nDocs = activeDocs().length;
+  const size = pages.reduce((s, p) => s + (p.kind === "vec" ? p.est : p.blob.size), 0);
+  $("info").textContent = pages.length
+    ? `${pages.length} ${pages.length === 1 ? "Seite" : "Seiten"}${nDocs > 1 ? ` in ${nDocs} Dokumenten` : ""} · ca. ${mb(size)} MB`
+    : "Noch keine Seiten.";
+  $("newdoc").hidden = !pages.some(p => p.doc === st.active);
+  $("clear").hidden = !pages.length;
+  updateFoot();
+}
+
+async function rotateRec(rec) {
+  if (rec.kind === "vec") {      // PDF-Seite bleibt unverändert, nur Drehung merken und Vorschau drehen
+    const bmp = await createImageBitmap(rec.blob);
+    const c = rotCanvas(bmp, 1);
+    rec.blob = await toBlob(c, 0.75); [rec.w, rec.h] = [rec.h, rec.w];
+    rec.rot = ((rec.rot || 0) + 1) % 4;
+    await DB.put("pages", rec); render();
+    return;
+  }
+  const bmp = await createImageBitmap(rec.orig);
+  const base = rotCanvas(bmp, rec.rot || 0);
+  if (rec.corners) rec.corners = rotCorners(rec.corners, base.height);
+  rec.rot = ((rec.rot || 0) + 1) % 4;
+  const r = await processPage(rec);
+  rec.blob = r.blob; rec.w = r.w; rec.h = r.h;
+  await DB.put("pages", rec);
+  render();
+}
+
+$("newdoc").onclick = () => { st.active = ++st.seq; saveSt(); render(); window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" }); };
+$("clear").onclick = async () => {
+  if (!confirm("Wirklich alles löschen?")) return;
+  await DB.clear("pages"); await DB.clear("srcs"); pages = []; pending = null; prep = null; resetSt(); showMsg(""); render();
+};
+
+// ---------- Bearbeiten: Ecken verschieben, drehen, Filter ----------
+const E = { rec: null, base: null, corners: null, rot: 0, filter: "scan", preview: false, prev: null, drag: -1, s: 1, ox: 0, oy: 0, cw: 0, ch: 0, dpr: 1 };
+
+async function openEditor(rec) {
+  const bmp = await createImageBitmap(rec.orig);
+  E.rec = rec; E.rot = rec.rot || 0;
+  E.base = rotCanvas(bmp, E.rot);
+  bmp.close && bmp.close();
+  E.corners = rec.corners ? rec.corners.map(p => [...p]) : fullCorners(E.base);
+  E.filter = rec.filter || "orig"; E.preview = false; E.prev = null; E.drag = -1;
+  $("editor").hidden = false;
+  layoutE(); markFilter(); drawE();
+}
+function markFilter() { document.querySelectorAll("#efilters button").forEach(b => b.classList.toggle("on", b.dataset.f === E.filter)); $("ePrev").classList.toggle("on", E.preview); }
+function layoutE() {
+  const cv = $("ecv"), r = $("ewrap").getBoundingClientRect();
+  E.dpr = window.devicePixelRatio || 1; E.cw = r.width; E.ch = r.height;
+  cv.width = Math.round(r.width * E.dpr); cv.height = Math.round(r.height * E.dpr);
+  const bw = E.base.width, bh = E.base.height;
+  E.s = Math.min((r.width - 48) / bw, (r.height - 48) / bh);
+  E.ox = (r.width - bw * E.s) / 2; E.oy = (r.height - bh * E.s) / 2;
+}
+function drawE() {
+  const cv = $("ecv"), g = cv.getContext("2d");
+  g.setTransform(E.dpr, 0, 0, E.dpr, 0, 0);
+  g.fillStyle = "#000"; g.fillRect(0, 0, E.cw, E.ch);
+  if (E.preview && E.prev) {
+    const s = Math.min((E.cw - 48) / E.prev.width, (E.ch - 48) / E.prev.height);
+    g.drawImage(E.prev, (E.cw - E.prev.width * s) / 2, (E.ch - E.prev.height * s) / 2, E.prev.width * s, E.prev.height * s);
+    return;
+  }
+  const bw = E.base.width * E.s, bh = E.base.height * E.s;
+  g.drawImage(E.base, E.ox, E.oy, bw, bh);
+  const pts = E.corners.map(([x, y]) => [E.ox + x * E.s, E.oy + y * E.s]);
+  g.fillStyle = "rgba(0,0,0,.5)";
+  g.beginPath(); g.rect(E.ox, E.oy, bw, bh);
+  g.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(p => g.lineTo(p[0], p[1])); g.closePath();
+  g.fill("evenodd");
+  g.strokeStyle = "#3ddc84"; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(p => g.lineTo(p[0], p[1])); g.closePath(); g.stroke();
+  pts.forEach(p => { g.beginPath(); g.arc(p[0], p[1], 22, 0, 7); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 5; g.strokeStyle = "#1f6feb"; g.stroke(); });
+}
+async function updatePrev() {
+  if (!E.preview) { drawE(); return; }
+  $("ePrev").textContent = "⏳ …";
+  const tmp = { orig: E.rec.orig, rot: E.rot, corners: isFull(E.corners, E.base) ? null : E.corners, filter: E.filter };
+  E.prev = await processPage(tmp, 1000, 0.8, true);
+  $("ePrev").textContent = "👁️ Vorschau";
+  drawE();
+}
+const ecv = $("ecv");
+const evPt = e => { const r = ecv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+ecv.onpointerdown = e => {
+  if (E.preview) return;
+  const [x, y] = evPt(e);
+  let best = -1, bd = 60;
+  E.corners.forEach(([cx, cy], i) => { const d = Math.hypot(E.ox + cx * E.s - x, E.oy + cy * E.s - y); if (d < bd) { bd = d; best = i; } });
+  E.drag = best;
+  if (best >= 0) ecv.setPointerCapture(e.pointerId);
+};
+ecv.onpointermove = e => {
+  if (E.drag < 0) return;
+  const [x, y] = evPt(e);
+  E.corners[E.drag] = [Math.min(E.base.width, Math.max(0, (x - E.ox) / E.s)), Math.min(E.base.height, Math.max(0, (y - E.oy) / E.s))];
+  drawE();
+};
+ecv.onpointerup = ecv.onpointercancel = () => { E.drag = -1; };
+$("eRot").onclick = () => {
+  E.corners = rotCorners(E.corners, E.base.height);
+  E.base = rotCanvas(E.base, 1); E.rot = (E.rot + 1) % 4;
+  layoutE(); E.preview ? updatePrev() : drawE();
+};
+$("eFull").onclick = () => { E.corners = fullCorners(E.base); E.preview ? updatePrev() : drawE(); };
+$("ePrev").onclick = () => { E.preview = !E.preview; markFilter(); updatePrev(); };
+document.querySelectorAll("#efilters button").forEach(b => b.onclick = () => { E.filter = b.dataset.f; markFilter(); if (E.preview) updatePrev(); });
+$("eCancel").onclick = () => { $("editor").hidden = true; };
+$("eOk").onclick = async () => {
+  const rec = E.rec;
+  $("eOk").disabled = true; $("eOk").textContent = "⏳ …";
+  rec.rot = E.rot; rec.corners = isFull(E.corners, E.base) ? null : E.corners; rec.filter = E.filter;
+  const r = await processPage(rec);
+  rec.blob = r.blob; rec.w = r.w; rec.h = r.h;
+  await DB.put("pages", rec);
+  $("eOk").disabled = false; $("eOk").textContent = "✅ Fertig";
+  $("editor").hidden = true;
+  render();
+};
+window.addEventListener("resize", () => { if (!$("editor").hidden) { layoutE(); drawE(); } });
+
+// ---------- Kamera (Scanner) ----------
+const Cam = { stream: null, ic: null, n: 0, q: Promise.resolve(), shooting: false };
+async function openCam() {
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return $("fcam").click();
+  try {
+    Cam.stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 4096 }, height: { ideal: 3072 } }, audio: false
+    });
+  } catch (e) {
+    showMsg("Die Kamera in der App ist nicht erlaubt. Es wird die Foto-App benutzt.");
+    return $("fcam").click();
+  }
+  const v = $("camv");
+  v.srcObject = Cam.stream;
+  try { await v.play(); } catch (e) {}
+  Cam.ic = null;
+  try { if ("ImageCapture" in window) Cam.ic = new ImageCapture(Cam.stream.getVideoTracks()[0]); } catch (e) {}
+  Cam.n = 0; $("camn").textContent = "0";
+  $("camtoast").textContent = "Dokument ins Bild legen und auslösen";
+  $("cam").hidden = false;
+}
+async function closeCam() {
+  await Cam.q;
+  if (Cam.stream) Cam.stream.getTracks().forEach(t => t.stop());
+  Cam.stream = null; Cam.ic = null;
+  $("camv").srcObject = null;
+  $("cam").hidden = true;
+  render();
+}
+async function shoot() {
+  if (Cam.shooting || !Cam.stream) return;
+  Cam.shooting = true;
+  try {
+    const v = $("camv");
+    let c = null;
+    if (Cam.ic) {
+      try {
+        const bmp = await createImageBitmap(await Cam.ic.takePhoto(), { imageOrientation: "from-image" });
+        const turn = (v.videoWidth >= v.videoHeight) !== (bmp.width >= bmp.height) ? 1 : 0;   // an die Vorschau angleichen
+        c = origCanvas(bmp, turn);
+        bmp.close && bmp.close();
+      } catch (e) { Cam.ic = null; }
+    }
+    if (!c) {
+      const t = mkCanvas(v.videoWidth, v.videoHeight);
+      t.getContext("2d").drawImage(v, 0, 0);
+      c = origCanvas(t);
+    }
+    const f = $("camflash"); f.style.opacity = "0.8"; setTimeout(() => f.style.opacity = "0", 120);
+    Cam.n++; $("camn").textContent = String(Cam.n);
+    $("camtoast").textContent = `✓ Seite ${Cam.n} gespeichert`;
+    Cam.q = Cam.q.then(() => addCanvas(c, $("auto").checked, true)).catch(e => console.error(e));
+  } finally { Cam.shooting = false; }
+}
+$("scan").onclick = openCam;
+$("shut").onclick = shoot;
+$("camDone").onclick = closeCam;
+$("camNative").onclick = async () => { await closeCam(); $("fcam").click(); };
+document.addEventListener("visibilitychange", () => { if (document.hidden && !$("cam").hidden) closeCam(); });
+
+$("gal").onclick = () => $("fgal").click();
+$("fcam").onchange = async e => { const fs = [...e.target.files]; e.target.value = ""; await importFiles(fs); };
+$("fgal").onchange = async e => { const fs = [...e.target.files]; e.target.value = ""; await importFiles(fs); };
+$("auto").checked = lsGet("auto") !== "0";
+$("auto").onchange = () => lsSet("auto", $("auto").checked ? "1" : "0");
+
+// ---------- PDFs und ZIP bauen ----------
+async function recompress(src, maxEdge, q) {
+  const bmp = await createImageBitmap(src, { imageOrientation: "from-image" });
+  const sc = Math.min(1, maxEdge / Math.max(bmp.width, bmp.height));
+  const c = mkCanvas(Math.round(bmp.width * sc), Math.round(bmp.height * sc));
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close && bmp.close();
+  return { blob: await toBlob(c, q), w: c.width, h: c.height };
+}
+// Bildseiten als A4-Seite, unveränderte PDF-Seiten werden 1:1 übernommen (Text bleibt Text).
+async function buildWith(pgs, rasters) {
+  const { PDFDocument, degrees } = await loadPdfLib();
+  const out = await PDFDocument.create();
+  // Seiten je Quelle in einem Rutsch kopieren, damit gemeinsame Schriften nur einmal im PDF liegen
+  const want = new Map();
+  for (const p of pgs) if (p.kind === "vec") { if (!want.has(p.srcId)) want.set(p.srcId, []); want.get(p.srcId).push(p.srcIdx); }
+  const copied = new Map();
+  for (const [srcId, idxs] of want) {
+    const s = await DB.get("srcs", srcId);
+    const src = await PDFDocument.load(await s.blob.arrayBuffer());
+    const cps = await out.copyPages(src, idxs);
+    idxs.forEach((ix, k) => copied.set(srcId + ":" + ix, cps[k]));
+  }
+  for (const p of pgs) {
+    if (p.kind === "vec") {
+      const cp = copied.get(p.srcId + ":" + p.srcIdx);
+      if (p.rot) cp.setRotation(degrees((cp.getRotation().angle + p.rot * 90) % 360));
+      out.addPage(cp);
+    } else {
+      const r = rasters.get(p) || p;
+      const img = await out.embedJpg(new Uint8Array(await r.blob.arrayBuffer()));
+      const land = r.w > r.h, PW = land ? 842 : 595, PH = land ? 595 : 842, M = 12;
+      const s = Math.min((PW - 2 * M) / r.w, (PH - 2 * M) / r.h), w = r.w * s, h = r.h * s;
+      out.addPage([PW, PH]).drawImage(img, { x: (PW - w) / 2, y: (PH - h) / 2, width: w, height: h });
+    }
+  }
+  out.setProducer("Dokumente senden"); out.setCreator("Dokumente senden");
+  return new Blob([await out.save()], { type: "application/pdf" });
+}
+async function makePdf(pgs, limitMB) {
+  let pdf = await buildWith(pgs, new Map());
+  for (const [edge, q] of [[1400, 0.62], [1100, 0.55]]) {      // zu groß? Bildseiten stärker verkleinern
+    if (pdf.size <= limitMB * 1048576 || !pgs.some(p => p.kind !== "vec")) break;
+    const rasters = new Map();
+    for (const p of pgs) if (p.kind !== "vec") rasters.set(p, await recompress(p.blob, edge, q));
+    pdf = await buildWith(pgs, rasters);
+  }
+  return pdf;
+}
+// Einfaches ZIP ohne Kompression ("store"): PDFs und JPEGs sind schon komprimiert, das ZIP bündelt nur.
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+async function makeZip(entries) {      // entries: [{ name, blob }]
+  const enc = new TextEncoder(), parts = [], central = [];
+  const now = new Date();
+  const dt = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  const tm = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+  let off = 0, cdSize = 0;
+  for (const e of entries) {
+    const data = new Uint8Array(await e.blob.arrayBuffer()), nm = enc.encode(e.name), crc = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, tm, true); lh.setUint16(12, dt, true); lh.setUint32(14, crc, true);
+    lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, nm.length, true); lh.setUint16(28, 0, true);
+    parts.push(lh.buffer, nm, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+    ch.setUint16(12, tm, true); ch.setUint16(14, dt, true); ch.setUint32(16, crc, true);
+    ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, nm.length, true);
+    ch.setUint32(42, off, true);
+    central.push(ch.buffer, nm);
+    off += 30 + nm.length + data.length; cdSize += 46 + nm.length;
+  }
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...central, end.buffer], { type: "application/zip" });
+}
+
+// ---------- Schritte ----------
+function go(n) {
+  step = n;
+  ["s1", "s2", "s3"].forEach((id, i) => { $(id).hidden = (i + 1 !== n); });
+  document.querySelectorAll("#stepper div").forEach(d => { const k = +d.dataset.s; d.className = k === n ? "on" : k < n ? "done" : ""; });
+  showMsg("");
+  if (n !== 3) { $("after").hidden = true; pending = null; }
+  if (n === 2) renderNames();
+  if (n === 3) enterStep3();
+  updateFoot();
+  window.scrollTo({ top: 0 });
+}
+function updateFoot() {
+  $("back").hidden = step === 1;
+  const nx = $("next");
+  if (step === 1) { nx.textContent = "Weiter: Namen prüfen →"; nx.disabled = !pages.length; nx.style.background = ""; }
+  else if (step === 2) { nx.textContent = "Weiter: Senden →"; nx.disabled = false; nx.style.background = ""; }
+  else { nx.textContent = "✉️ Senden"; nx.disabled = !canSend(); nx.style.background = "var(--green)"; }
+  if (step === 3 && !$("after").hidden) $("foot").hidden = true; else $("foot").hidden = false;
+}
+$("back").onclick = () => go(step - 1);
+$("next").onclick = () => { if (step === 1) go(2); else if (step === 2) go(3); else sendNow(); };
+
+// ---------- Schritt 2: Namen ----------
+function renderNames() {
+  const docs = activeDocs();
+  const box = $("names");
+  box.innerHTML = "";
+  docs.forEach((d, i) => {
+    const card = el("div", "namecard");
+    card.append(el("div", "cap", (docs.length > 1 ? `Dokument ${i + 1}` : "Dokument") + ` · ${d.pages.length} ${d.pages.length === 1 ? "Seite" : "Seiten"}`));
+    const inp = document.createElement("input");
+    inp.type = "text"; inp.value = docName(d.id, d.idx).replace(/\.pdf$/i, "");
+    inp.autocomplete = "off"; inp.spellcheck = false; inp.setAttribute("aria-label", "Dateiname");
+    inp.oninput = () => { st.names[d.id] = inp.value; saveSt(); };
+    card.append(inp, el("div", "suf", ".pdf"));
+    box.append(card);
+  });
+  const multi = docs.length > 1;
+  $("zipbox").hidden = !multi;
+  $("zipOn").checked = st.zip;
+  $("zipName").value = (st.zipName != null ? st.zipName : baseName());
+  $("zipNameBox").hidden = !st.zip;
+}
+$("zipOn").onchange = () => { st.zip = $("zipOn").checked; $("zipNameBox").hidden = !st.zip; saveSt(); };
+$("zipName").oninput = () => { st.zipName = $("zipName").value; saveSt(); };
+
+// ---------- Schritt 3: prüfen und senden ----------
+let prep = null;    // { token, busy, items: [{ id, name, pages, pdf, sel }], files, total, state }
+const stateOf = bytes => { const m = bytes / 1048576; return m <= CONFIG.anhangMaxMB ? "ok" : m <= CONFIG.anhangHartMB ? "warn" : "block"; };
+const canSend = () => !!prep && !prep.busy && !prep.error && prep.files.length > 0 && prep.state !== "block";
+
+async function rebuildAttach() {
+  const sel = prep.items.filter(i => i.sel);
+  const useZip = st.zip && sel.length > 1;
+  if (!sel.length) prep.files = [];
+  else if (useZip) {
+    const zip = await makeZip(sel.map(i => ({ name: i.name, blob: i.pdf })));
+    prep.files = [new File([zip], cleanName(st.zipName != null ? st.zipName : baseName(), "zip"), { type: "application/zip" })];
+  } else prep.files = sel.map(i => new File([i.pdf], i.name, { type: "application/pdf" }));
+  prep.zip = useZip;
+  prep.total = prep.files.reduce((s, f) => s + f.size, 0);
+  prep.state = prep.files.length ? stateOf(prep.total) : "ok";
+}
+
+async function enterStep3() {
+  const token = {};
+  prep = { token, busy: true, items: [], files: [], total: 0, state: "ok" };
+  renderStep3("Die Dateien werden vorbereitet …");
+  try {
+    const docs = buildDocs();
+    const limit = CONFIG.anhangMaxMB / docs.length;
+    for (let i = 0; i < docs.length; i++) {
+      renderStep3(`PDF ${i + 1} von ${docs.length} wird erstellt …`);
+      const pdf = await makePdf(docs[i].pages, limit);
+      if (prep.token !== token) return;
+      prep.items.push({ id: docs[i].id, name: docs[i].name, pages: docs[i].pages.length, pdf, sel: true });
+    }
+    await rebuildAttach();
+    if (prep.token !== token) return;
+    prep.busy = false;
+  } catch (e) {
+    console.error(e);
+    if (prep.token === token) { prep.busy = false; prep.error = e.message; }
+  }
+  if (prep && prep.token === token) renderStep3();
+}
+
+function renderStep3(busyText) {
+  const box = $("prep"), g = $("s3guide");
+  box.innerHTML = "";
+  if (prep.busy) { g.textContent = busyText || "Die Dateien werden vorbereitet …"; updateFoot(); return; }
+  if (prep.error) {
+    g.textContent = "Das hat leider nicht geklappt.";
+    box.append(el("div", "msg", "Fehler beim Erstellen: " + prep.error + ". Bitte „Zurück“ und noch einmal versuchen."));
+    updateFoot(); return;
+  }
+  g.innerHTML = "Prüfe die Anhänge und die Größe. Dann auf <b>Senden</b> tippen.";
+  const multi = prep.items.length > 1;
+  prep.items.forEach(it => {
+    const row = el("label", "filerow");
+    if (multi) {
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = it.sel;
+      cb.onchange = async () => { it.sel = cb.checked; await rebuildAttach(); renderStep3(); };
+      row.append(cb);
+    }
+    const n = el("div", "n", it.name); n.append(el("small", "", `${it.pages} ${it.pages === 1 ? "Seite" : "Seiten"}`));
+    row.append(n, el("div", "s", mb(it.pdf.size) + " MB"));
+    box.append(row);
+  });
+  if (multi) box.append(el("p", "empty", "Mit dem Haken legst du fest, was in dieser E-Mail mitgeht. Nicht angehakte Dokumente bleiben für eine zweite E-Mail erhalten."));
+  const m = el("div", "meter");
+  const title = prep.zip ? `📦 ${prep.files[0].name}` : (prep.files.length ? `📎 ${prep.files.length} ${prep.files.length === 1 ? "Anhang" : "Anhänge"}` : "Nichts ausgewählt");
+  m.append(el("div", "", title));
+  const bar = el("div", "mbar");
+  const fill = document.createElement("i");
+  fill.style.width = Math.min(100, prep.total / (CONFIG.anhangHartMB * 1048576) * 100) + "%";
+  fill.style.background = prep.state === "ok" ? "var(--green)" : prep.state === "warn" ? "#e0a100" : "var(--red)";
+  const mark = document.createElement("u"); mark.style.left = (CONFIG.anhangMaxMB / CONFIG.anhangHartMB * 100) + "%";
+  bar.append(fill, mark); m.append(bar);
+  const txt = !prep.files.length ? "Bitte mindestens ein Dokument anhaken."
+    : prep.state === "ok" ? `✓ Größe in Ordnung: ${mb(prep.total)} MB (empfohlen bis ${mb(CONFIG.anhangMaxMB*1048576)} MB)`
+    : prep.state === "warn" ? `⚠️ ${mb(prep.total)} MB: Das geht, aber manche Mailserver nehmen so große E-Mails nicht an. Besser in zwei E-Mails aufteilen.`
+    : `⛔ ${mb(prep.total)} MB sind zu groß (höchstens ${mb(CONFIG.anhangHartMB*1048576)} MB). Entferne den Haken bei einem Dokument und sende es in einer zweiten E-Mail.`;
+  m.append(el("div", "state " + (prep.files.length ? prep.state : "ok"), txt));
+  box.append(m);
+  const how = el("div", "guide"); how.style.marginTop = "16px";
+  how.innerHTML = "<b>So geht es weiter:</b><ol class='how'><li>Unten auf <b>Senden</b> tippen</li><li>In der Liste <b>Gmail</b> wählen – die Anhänge hängen schon dran</li><li>Adresse der Anwältin eintragen und abschicken</li><li>Zurück hier: <b>„Ja, abgeschickt“</b> tippen</li></ol>";
+  box.append(how);
+  updateFoot();
+}
+
+const ATTACH_NOTE = "Zusammen sind es mehr als erlaubt. ";
+async function shareFiles(files) {
+  const total = files.reduce((s, f) => s + f.size, 0);
+  if (total > CONFIG.anhangHartMB * 1048576) { showMsg(ATTACH_NOTE + `${mb(total)} MB, erlaubt sind ${CONFIG.anhangHartMB} MB. Bitte weniger auf einmal senden.`); return false; }
+  if (navigator.canShare && navigator.canShare({ files })) {
+    try { await navigator.share({ files, title: CONFIG.betreff, text: CONFIG.text }); return true; }
+    catch (e) { if (e.name === "AbortError") return false; throw e; }
+  }
+  for (const f of files) { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); }
+  showMsg("Die Dateien wurden heruntergeladen. Bitte in Gmail als Anhang hinzufügen.");
+  return true;
+}
+function sendNow() {      // Aufruf direkt aus dem Tipp, damit "Teilen" erlaubt bleibt
+  if (!canSend()) return;
+  const sel = prep.items.filter(i => i.sel), files = prep.files;
+  shareFiles(files).then(ok => {
+    if (!ok) return;
+    pending = { items: sel, files, pages: sel.reduce((s, i) => s + i.pages, 0) };
+    $("after").hidden = false; updateFoot();
+    $("after").scrollIntoView({ behavior: "smooth", block: "center" });
+  }).catch(e => showMsg("Das hat leider nicht geklappt: " + e.message));
+}
+$("yes").onclick = async () => {
+  if (!pending) return;
+  const { items, files } = pending;
+  await saveSent({
+    kind: "file", name: files.length === 1 ? files[0].name : `${files.length} Dateien`, pages: pending.pages,
+    inhalt: items.map(i => i.name), pdfs: files.map(f => ({ name: f.name, blob: f })), size: files.reduce((s, f) => s + f.size, 0), ts: Date.now()
+  });
+  const ids = new Set(items.map(i => i.id));
+  for (const p of pages.filter(p => ids.has(p.doc))) await DB.del("pages", p.id);
+  pages = pages.filter(p => !ids.has(p.doc));
+  ids.forEach(id => delete st.names[id]);
+  const rest = docIds().filter(id => pages.some(p => p.doc === id));
+  if (!rest.length) { resetSt(); } else { st.active = rest[rest.length - 1]; saveSt(); }
+  await pruneSrcs();
+  pending = null; prep = null;
+  $("foot").hidden = false;
+  go(1); render(); renderHistory();
+  showMsg(rest.length ? `✓ Gesendet. Es ist noch ${rest.length === 1 ? "1 Dokument" : rest.length + " Dokumente"} übrig – tippe auf „Weiter“ für die nächste E-Mail.` : "✓ Gesendet. Du kannst jetzt neue Unterlagen aufnehmen.");
+};
+$("no").onclick = () => { $("after").hidden = true; pending = null; updateFoot(); };
+
+// ---------- Verlauf ----------
+const entryFiles = s => s.pdfs || (s.pdf ? [{ name: s.name, blob: s.pdf }] : []);
+function renderHistory() {
+  const h = $("hist");
+  h.innerHTML = "";
+  const list = sent.filter(s => s.kind !== "link");
+  if (!list.length) { h.append(el("div", "empty", "Noch nichts gesendet.")); return; }
+  [...list].reverse().forEach(s => {
+    const d = el("div", "item");
+    d.append(el("div", "t", s.name));
+    const size = s.size || entryFiles(s).reduce((a, f) => a + f.blob.size, 0);
+    d.append(el("div", "m", `${fmtDT(s.ts)} · ${s.pages} ${s.pages === 1 ? "Seite" : "Seiten"} · ${mb(size)} MB` + (s.inhalt && s.inhalt.length > 1 ? ` · enthält: ${s.inhalt.join(", ")}` : "")));
+    const r = el("div", "row");
+    const again = el("button", "", "✉️ Nochmal senden");
+    again.onclick = () => shareFiles(entryFiles(s).map(f => new File([f.blob], f.name, { type: f.blob.type || "application/pdf" }))).catch(e => showMsg("Das hat leider nicht geklappt: " + e.message));
+    const del = el("button", "del2", "🗑️"); del.setAttribute("aria-label", "Eintrag löschen");
+    del.onclick = async () => {
+      if (!confirm("Diesen Eintrag löschen?")) return;
+      await DB.del("sent", s.id); sent = sent.filter(x => x.id !== s.id); renderHistory();
+    };
+    r.append(again, del); d.append(r); h.append(d);
+  });
+}
+async function saveSent(entry) {
+  await DB.add("sent", entry);
+  sent = await DB.all("sent");
+  while (sent.length > CONFIG.verlaufAnzahl) { await DB.del("sent", sent[0].id); sent.shift(); }
+}
+
+// ---------- Start ----------
+(async () => {
+  try { await DB.open(); pages = await DB.all("pages"); sent = await DB.all("sent"); }
+  catch (e) { showMsg("Speichern nicht möglich – bitte nicht zwischendurch beenden."); }
+  pages.forEach(p => { if (!p.doc) p.doc = 1; });
+  loadSt(); saveSt();
+  go(1); render(); renderHistory();
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+})();
+</script>
+</body>
+</html>
